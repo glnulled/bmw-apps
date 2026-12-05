@@ -6,6 +6,8 @@ reference/
 dist/
 *.mgu
 *.tgz
+# ide
+.idea/
 # the emulator's and preview's app data
 /preview/
 # keys / local stuff

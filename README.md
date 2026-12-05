@@ -1,68 +1,60 @@
-# BMW apps
+# BMW iDrive 7 Custom Apps
 
-<p align="center">
-  <b>Custom apps for the BMW MGU head unit (iDrive 7)</b>, built with the kit of
-  <a href="https://github.com/cauliflowermossgrape/idrive7-apps">cauliflowermossgrape/idrive7-apps</a>
-  and readable as a source by the <a href="https://github.com/robertnisipeanu/mgu-store">MGU Store</a>.
-</p>
+I wrote these apps for the BMW iDrive 7 (MGU) head unit using the [idrive7-apps build kit](https://github.com/cauliflowermossgrape/idrive7-apps).
+I tested them on a 2019 BMW X5 (G05) with iDrive 7.
 
-<p align="center">
-  <img src="docs/screens/driver_profiles.png" alt="Driver profiles: the car's profiles, the one in use marked IN USE" width="80%">
-</p>
-
-> **Disclaimer.** This is an unofficial hobby project. It is not affiliated with, endorsed by or supported by BMW AG.
-> You modify your own head unit at your own risk.
+> **Disclaimer.** I made these apps as an independent hobby project, without affiliation with or endorsement from BMW AG.
+> Install and use them at your own risk.
 
 ## Apps
 
-| App | What it does |
-|---|---|
-| [**Driver profiles**](apps/glnulled_driver_profiles/README.md) (`glnulled_driver_profiles`) | The car's own driver profiles without BMW ID / ConnectedDrive: the list with the profile in use, new profiles with a name typed on an English or Russian keyboard, rename, switch, delete one |
-| [**Customizer**](apps/glnulled_customizer/README.md) (`glnulled_customizer`) | The driving mode on the instrument cluster over the stock picture, for clusters coded to a layout that shows none, with TRACTION and a blinking DSC OFF; needs cluster-render |
+| Main screen | What it does |
+| --- | --- |
+| <img src="docs/screens/driver_profiles.png" alt="Driver Profiles main screen with the active profile highlighted" width="480"> | [**Driver Profiles**](apps/glnulled_driver_profiles/README.md)<br>Create, rename, switch and delete local driver profiles directly in iDrive, without BMW ID or ConnectedDrive. The on-screen keyboard supports English and Russian. |
+| <img src="docs/screens/customizer.png" alt="Customizer main screen with overlay settings and a driving mode preview" width="480"> | [**Customizer**](apps/glnulled_customizer/README.md)<br>Shows the current driving mode on the instrument cluster, with optional TRACTION and blinking DSC OFF indicators. Adjust the overlay's position, size, colour and background with a live preview. Requires `cluster-render`. |
 
-| | |
-|---|---|
-| <img src="docs/screens/driver_profiles_edit.png" alt="A profile opened: rename it, use it, delete it"><br>A profile: rename, Use this profile, Delete | <img src="docs/screens/driver_profiles_ru.png" alt="A new profile typed on the Russian keyboard"><br>A new profile on the Russian keyboard |
+*Screenshots show the apps with simulated vehicle data.*
 
 ## Install from the MGU Store
 
-In the Store on the car: Settings → **Add source** → `glnulled/bmw-apps`, then pick a branch (`main`). `mgu-repo.json`
-at the root makes it a *repo tree* source: the head unit builds every app in `apps/` from source with the kit in
-this repository, using the BMW SDK already on the unit, so no SDK and no built package is published here. The apps
-need a renderer (`"needs": ["renderer"]`): the Store's own mgu-render, or idrive7-apps' GPU renderer.
-`mgu-repo.json` also lists one tool, *Cluster slot for Customizer* (`kit/cluster-slot`), which the Store installs
-with Customizer (see [its README](apps/glnulled_customizer/README.md#needs)).
+In MGU Store, open **Settings → Add source**, enter `glnulled/bmw-apps` and select the `main` branch.
+Choose an app and select **Install**. The Store builds it on the head unit and installs its dependencies.
 
 ## Build and install by hand
 
-As in idrive7-apps (its [Quick start](https://github.com/cauliflowermossgrape/idrive7-apps#3-quick-start) has the
-details): Python 3.6+, Node.js 14+, root access to the head unit, and BMW's SDK extracted from your own unit.
+On your computer, use Python 3.6+, Node.js 14+ and OpenSSH with root SSH access to your head unit.
 
-The kit packs the apps only, no renderer: they draw through the one the MGU Store installs and keeps up to date
-(Store → *Renderer*), and Customizer through *Cluster renderer*. Install those from the Store first; without the
-Renderer the apps run in software (a few frames a second).
+Install **Renderer** from MGU Store for GPU rendering. For Customizer, also install **Cluster renderer** and
+**Cluster slot for Customizer** from the Store. These tools are installed separately from the manual app bundle.
+See [Customizer's requirements](apps/glnulled_customizer/README.md#needs).
+
+Run these commands from the repository root. Replace the example address and key path with your own.
 
 ```sh
-# BMW's SDK, from your own unit (never commit it)
-scp root@<unit>:'/usr/lib/oap-mainapp/preinstalled_apps/x_call@*.tgz' .
-mkdir x_call && tar xzf x_call@*.tgz -C x_call
-node kit/tools/extract_sdk.js x_call/javascript/app.js        # -> ./oap-sdk/
+export HU='root@192.0.2.10'
+export KEY="$HOME/.ssh/mgu_root_key"
 
-npm test                                                       # the tests (no SDK or car needed)
-python3 kit/tools/build.py glnulled_driver_profiles            # -> dist/<id>@<version>.mgu and .tgz
-node kit/tools/emu.js glnulled_driver_profiles                 # live emulator: http://localhost:8077
-deploy/make-car-kit.sh && HU=root@<unit> KEY=<ssh key> deploy/push-to-car.sh install
+# Extract the BMW SDK from the head unit's preinstalled x_call app.
+mkdir -p dist/sdk-donor &&
+  ssh -i "$KEY" "$HU" \
+    'set -- /usr/lib/oap-mainapp/preinstalled_apps/x_call@*.tgz; [ "$#" -eq 1 ] && cat "$1"' \
+    > dist/sdk-donor/x_call.tgz &&
+  tar xzf dist/sdk-donor/x_call.tgz -C dist/sdk-donor &&
+  node kit/tools/extract_sdk.js dist/sdk-donor/javascript/app.js &&
+  deploy/make-car-kit.sh &&
+  deploy/push-to-car.sh install
 ```
 
-Debugging on the car: `HU=root@<unit> KEY=<ssh key> kit/tools/pull_from_car.sh` copies the apps' data (logs,
-reports), cluster-render's status and log and the platform's app list into `work/car-<time>/` (`--catalog` also the
-SOME/IP catalog into `reference/`). Apps that draw on the cluster or the HUD can be run on the desk against
-`kit/tools/fake_cluster_render.js`, a stand-in of cluster-render (see Customizer's README).
+Keep the extracted SDK, the `x_call` files and the built packages private. They contain BMW code.
 
-To check an app's SOME/IP interfaces against your car, copy the unit's catalog to `reference/`
-(`scp root@<unit>:/etc/oap/someip/someip-interfaces.json reference/`) and run `python3 kit/tools/check_signals.py`.
+## Development
 
-`oap-sdk/`, `reference/` and `dist/` stay out of git: the SDK and every built package contain BMW's code.
+- Run `npm test` locally. The tests need neither the BMW SDK nor a car.
+- With the SDK extracted, run `node kit/tools/emu.js glnulled_driver_profiles` and open
+  `http://localhost:8077`. Stop the emulator with Ctrl+C. For Customizer, see its
+  [desktop test setup](apps/glnulled_customizer/README.md#on-the-desk).
+- With `HU` and `KEY` set, run `kit/tools/pull_from_car.sh` to collect logs and settings. Add `--catalog`
+  to save the SOME/IP catalog in `reference/`, then run `python3 kit/tools/check_signals.py`.
 
 ## Repository layout
 
@@ -75,7 +67,7 @@ kit/renderd/          the GPU renderer's source, for the emulator's draw engine 
 kit/emu/              the emulator's page and draw engine (WebAssembly)
 kit/localization/     glyph atlases (Cyrillic, Korean, Chinese) and translation credits
 deploy/               packing the car kit and installing it over SSH
-docs/screens/         screenshots (kit/tools/screens_<id>.js draws them)
+docs/screens/         screenshots used in the documentation
 mgu-repo.json         this repository as an MGU Store source
 ```
 
@@ -84,20 +76,13 @@ mgu-repo.json         this repository as an MGU Store source
 1. `apps/<prefix>_<name>/` with `app.json` and `main.js` (format and API: section 6 of the idrive7-apps README,
    [Writing your own app](https://github.com/cauliflowermossgrape/idrive7-apps#6-writing-your-own-app)). Ids here
    start with `glnulled_`: app ids are global on the head unit.
-2. A `loggingId` of its own (4 characters): `GL00` Driver profiles, `GL01` Customizer, the next one `GL02`.
-3. SOME/IP interfaces in `app.json` → `signals`, checked with `python3 kit/tools/check_signals.py`.
-4. A test, `kit/tools/test_<id>.js` (`npm test` runs it), a `README.md` in the app's folder, a line in the table
-   above and in `CHANGELOG.md`.
-
-`mgu-repo.json` lists `apps/*`, so the Store offers a new app as soon as it is on the branch.
+2. Give the app a unique four-character `loggingId` and declare its SOME/IP interfaces under `signals` in `app.json`.
+3. Add a test in `kit/tools/test_<id>.js`, an app README, a row in the table above and a changelog entry.
 
 ## The kit
 
-`kit/` and `deploy/` come from idrive7-apps at `8681f50`, without its apps and their tests and without the prebuilt
-renderer (`kit/renderd/prebuilt`): the renderer is the MGU Store's, so its fixes reach the car with the Store's
-updates. `kit/renderd` keeps the renderer's source for the emulator's draw engine (`kit/emu`). The changes made here
-are listed in [CHANGELOG.md](CHANGELOG.md). To take a newer kit, copy its `kit/` and `deploy/` over these and keep
-those changes.
+The build and deployment tools are based on idrive7-apps at `8681f50`. See [CHANGELOG.md](CHANGELOG.md) for changes
+made in this repository.
 
 ## License
 
