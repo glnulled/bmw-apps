@@ -34,13 +34,18 @@ def main():
     baker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(baker)
     baker.FONTDIR = str(font.parent)
-    words = json.loads((ROOT / 'kit/runtime/locales/zh-CN.json').read_text(encoding='utf-8'))
+    locales = ROOT / 'kit/runtime/locales'
+    words = json.loads((locales / 'zh-CN.json').read_text(encoding='utf-8'))
     if diagnostic:
         from build_diagnostic_zh import catalog
         words.update(catalog())
-    # Only the app's own translated glyphs, ASCII and its units/symbols: never the full CJK block.
+    translations = list(words.values())
+    if not diagnostic:
+        for path in sorted(locales.glob('apps/*/zh-CN.json')):
+            translations.extend(json.loads(path.read_text(encoding='utf-8')).values())
+    # Include translated glyphs, ASCII and units/symbols instead of the full CJK block.
     credit_source = (ROOT / 'kit/localization/credit.zh-CN.json').read_text(encoding='utf-8')
-    chars = ''.join(sorted(set(baker.TEXT + ''.join(words.values()) + credit_source)))
+    chars = ''.join(sorted(set(baker.TEXT + ''.join(translations) + credit_source)))
     for size in (48, 44, 40, 36, 32):
         atlas = baker.bake(font.name, (500,), size, chars)
         if atlas['atlasH'] <= 2048:
